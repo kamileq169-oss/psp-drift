@@ -1,0 +1,19 @@
+name: Zbuduj EBOOT dla PSP
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kompilacja (pspdev w Dockerze)
+        run: docker run --rm -v "$PWD":/src -w /src pspdev/pspdev:latest make
+      - name: Przygotuj folder gry
+        run: |
+          mkdir -p out/SEATFREERIDE
+          cp EBOOT.PBP out/SEATFREERIDE/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEATFREERIDE
+          path: out
