@@ -1,0 +1,28 @@
+name: Zbuduj EBOOT dla PSP
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kompilacja (pspdev w Dockerze)
+        run: docker run --rm -v "$PWD":/src -w /src pspdev/pspdev:latest make
+      - name: Testy na komputerze (fizyka, zapis, audio, cała gra) - nie blokują budowy
+        continue-on-error: true
+        run: |
+          gcc -O2 -std=gnu99 -fsanitize=address,undefined -o /tmp/t_dsp tests/test_audio_dsp.c src/stream.c -Isrc -lm && /tmp/t_dsp
+          gcc -O2 -std=gnu99 -o /tmp/t_save tests/test_save_migration.c src/save.c src/cars.c -lm && /tmp/t_save
+          gcc -O2 -std=gnu99 -o /tmp/t_v14 tests/test_v14.c src/audio.c src/stream.c -lm && /tmp/t_v14 /tmp
+          SRCS="src/game.c src/physics.c src/world.c src/cars.c src/drift.c src/audio.c src/stream.c src/fx.c src/save.c src/model.c"
+          gcc -O2 -std=gnu99 -o /tmp/t_game tests/test_game.c tests/render_stub.c $SRCS -lm && /tmp/t_game 6000
+      - name: Przygotuj folder gry
+        run: |
+          mkdir -p out/SEATFREERIDE
+          cp EBOOT.PBP out/SEATFREERIDE/
+          if [ -d audio ]; then cp -r audio out/SEATFREERIDE/audio; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEATFREERIDE
+          path: out
